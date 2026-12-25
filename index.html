@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Base64 & URL Tools — encode and decode in the browser</title>
+<meta name="description" content="Encode and decode Base64, Base64url, URL components, HTML entities, Unicode escapes and hex, inspect characters, edit URL query strings and turn images into data URIs. Works with Arabic and Malayalam text.">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header class="top"><h1>Base64 &amp; URL Tools</h1><p>Encode, decode and inspect text, safely in your browser</p></header>
+<main>
+<section class="card">
+  <div class="tabs" id="tabs" role="group" aria-label="Format"></div>
+  <div class="cols">
+    <label class="field">Input<textarea id="in" spellcheck="false">مرحبا · നമസ്കാരം · Hello &amp; welcome</textarea></label>
+    <label class="field">Output<textarea id="out" spellcheck="false" readonly></textarea></label>
+  </div>
+  <div class="row"><button class="primary" id="enc" type="button">Encode</button><button class="primary" id="dec" type="button">Decode</button><button id="swap" type="button">Output → input</button><button id="copy" type="button">Copy output</button></div>
+  <p id="msg" aria-live="polite"></p>
+</section>
+<section class="card">
+  <h2>URL query editor</h2>
+  <label class="field">URL<input id="url" spellcheck="false" value="https://wa.me/96891234567?text=Hello%20from%20Sohar"></label>
+  <p class="note" id="urlInfo"></p>
+  <table><thead><tr><th>Key</th><th>Value (decoded)</th><th></th></tr></thead><tbody id="params"></tbody></table>
+  <div class="row"><button id="addParam" type="button">Add parameter</button><button id="copyUrl" type="button">Copy URL</button></div>
+</section>
+<section class="card">
+  <h2>Characters</h2>
+  <p class="note">Code points and UTF-8 bytes of the input (first 500 characters).</p>
+  <table><thead><tr><th>Char</th><th>Code point</th><th>UTF-8</th></tr></thead><tbody id="chars"></tbody></table>
+</section>
+<section class="card">
+  <h2>File to data URI</h2>
+  <input id="file" type="file">
+  <p class="note" id="fileInfo"></p>
+  <img class="prev" id="prev" alt="" hidden>
+  <textarea id="dataUri" readonly spellcheck="false"></textarea>
+</section>
+</main>
+<footer class="note">Built by Faijas Thacharakkal · <a href="https://github.com/itsmefaijas/base64-url-tools">Source on GitHub</a> · MIT</footer>
+<script src="codecs.js"></script><script src="app.js"></script>
+</body></html>

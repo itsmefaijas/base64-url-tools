@@ -1,0 +1,1 @@
+{ "name": "base64-url-tools", "version": "1.0.0", "private": true, "description": "UTF-8 safe Base64, URL, HTML entity, Unicode and hex encoders with URL editor", "scripts": { "test": "node --test" }, "author": "Faijas Thacharakkal", "license": "MIT" }
