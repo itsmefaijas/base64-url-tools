@@ -7,8 +7,21 @@
     b.onclick = function () { setMode(k); }; $('tabs').appendChild(b);
   });
   function setMode(k) { mode = k; Array.prototype.forEach.call($('tabs').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === k)); }); }
+  var decodedBytes = null, decodedType = null;
+  function b64Preview(dir) {
+    $('b64file').hidden = true; decodedBytes = null;
+    if (dir !== 'decode' || (mode !== 'base64' && mode !== 'base64url')) return;
+    try { var b = C.b64ToBytes($('in').value), t = C.sniff(b); } catch (e) { return; }
+    if (!t) return;
+    decodedBytes = b; decodedType = t; $('b64file').hidden = false;
+    $('b64info').textContent = 'This Base64 holds a ' + t.ext.toUpperCase() + ' file (' + b.length.toLocaleString() + ' bytes).';
+    if (/^image\//.test(t.type)) { $('b64prev').src = 'data:' + t.type + ';base64,' + C.bytesToB64(b); $('b64prev').hidden = false; } else $('b64prev').hidden = true;
+  }
+  function download(bytes, type, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   function go(dir) {
     var r = C.run(mode, dir, $('in').value);
+    if (!r.ok && dir === 'decode') { b64Preview(dir); if (decodedBytes) { $('out').value = ''; $('msg').textContent = 'Decoded to a file, not text.'; $('msg').className = 'ok'; return; } }
+    else b64Preview(dir);
     if (r.ok) { $('out').value = r.text; $('msg').textContent = C.CODECS[mode].label + ' ' + dir + 'd · ' + r.text.length + ' characters'; $('msg').className = 'ok'; }
     else { $('msg').textContent = r.message; $('msg').className = 'error'; }
   }
@@ -18,6 +31,29 @@
   }
   function hint() { var g = C.detect($('in').value); if (g && g !== mode) { $('msg').textContent = 'This looks like ' + C.CODECS[g].label + ': pick it and press Decode.'; $('msg').className = 'note'; } }
   $('enc').onclick = function () { go('encode'); }; $('dec').onclick = function () { go('decode'); };
+  $('deep').onclick = function () {
+    var d = C.deepDecode($('in').value);
+    if (!d.steps.length) { $('msg').textContent = 'Nothing to decode: the text does not look encoded.'; $('msg').className = 'note'; return; }
+    $('out').value = d.text; $('msg').textContent = 'Decoded ' + d.steps.length + ' time(s): ' + d.steps.map(function (x) { return C.CODECS[x.codec].label; }).join(' → '); $('msg').className = 'ok';
+  };
+  $('b64dl').onclick = function () { if (decodedBytes) download(decodedBytes, decodedType.type, 'decoded.' + decodedType.ext); };
+  function tagged() {
+    try { var link = C.utm($('uBase').value, { source: $('uSource').value, medium: $('uMedium').value, campaign: $('uCampaign').value, term: $('uTerm').value, content: $('uContent').value }); $('uOut').textContent = link; return link; }
+    catch (e) { $('uOut').textContent = 'Type a full link starting with https://'; return null; }
+  }
+  ['uBase', 'uSource', 'uMedium', 'uCampaign', 'uTerm', 'uContent'].forEach(function (id) { $(id).addEventListener('input', tagged); });
+  $('uCopy').onclick = function () { var l = tagged(); if (l && navigator.clipboard) navigator.clipboard.writeText(l); };
+  $('uEdit').onclick = function () { var l = tagged(); if (!l) return; $('url').value = l; readUrl(); $('url').scrollIntoView({ behavior: 'smooth' }); };
+  var dataFile = null;
+  $('dataIn').addEventListener('input', function () {
+    var v = $('dataIn').value.trim(); dataFile = null; $('dataDl').disabled = true;
+    if (!v) { $('dataInfo').textContent = ''; return; }
+    var r = C.parseDataUri(v); if (!r.ok) { $('dataInfo').textContent = r.message; return; }
+    var t = C.sniff(r.bytes); dataFile = { bytes: r.bytes, type: r.type, ext: t ? t.ext : (r.type.split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin' };
+    $('dataInfo').textContent = r.type + ' · ' + r.bytes.length.toLocaleString() + ' bytes'; $('dataDl').disabled = false;
+  });
+  $('dataDl').onclick = function () { if (dataFile) download(dataFile.bytes, dataFile.type, 'file.' + dataFile.ext); };
+  tagged();
   $('swap').onclick = function () { $('in').value = $('out').value; chars(); };
   $('copy').onclick = function () { if (navigator.clipboard) navigator.clipboard.writeText($('out').value); };
   $('in').addEventListener('input', function () { chars(); hint(); });

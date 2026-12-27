@@ -73,5 +73,104 @@
     if (s.length >= 8 && /^[A-Za-z0-9_-]+$/.test(s) && /[-_]/.test(s)) return 'base64url';
     return null;
   }
-  return { CODECS: CODECS, run: run, inspect: inspect, parseUrl: parseUrl, buildUrl: buildUrl, detect: detect, bytesToB64: bytesToB64 };
+
+  var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  function b32enc(bytes) {
+    var out = '', bits = 0, val = 0;
+    for (var i = 0; i < bytes.length; i++) { val = (val << 8) | bytes[i]; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+    if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+    while (out.length % 8) out += '=';
+    return out;
+  }
+  function b32dec(s) {
+    var c = String(s).toUpperCase().replace(/[\s=]/g, ''), bits = 0, val = 0, out = [];
+    for (var i = 0; i < c.length; i++) { var k = B32.indexOf(c[i]); if (k < 0) throw new Error('Not valid Base32'); val = (val << 5) | k; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+    return new Uint8Array(out);
+  }
+  // Punycode (RFC 3492) for international domain names
+  var PB = 36, TMIN = 1, TMAX = 26, SKEW = 38, DAMP = 700;
+  function adapt(delta, num, first) { delta = first ? Math.floor(delta / DAMP) : delta >> 1; delta += Math.floor(delta / num); var k = 0; while (delta > ((PB - TMIN) * TMAX) >> 1) { delta = Math.floor(delta / (PB - TMIN)); k += PB; } return k + Math.floor((PB - TMIN + 1) * delta / (delta + SKEW)); }
+  function digit(d) { return String.fromCharCode(d < 26 ? 97 + d : 22 + d); }
+  function punyEncodeLabel(label) {
+    var cps = Array.from(label).map(function (c) { return c.codePointAt(0); }), out = cps.filter(function (c) { return c < 128; }).map(function (c) { return String.fromCharCode(c); }).join('');
+    var b = out.length, h = b, n = 128, delta = 0, bias = 72;
+    if (b === cps.length) return label;
+    if (b) out += '-';
+    while (h < cps.length) {
+      var m = Math.min.apply(null, cps.filter(function (c) { return c >= n; }));
+      delta += (m - n) * (h + 1); n = m;
+      cps.forEach(function (c) {
+        if (c < n) delta++;
+        if (c === n) { var q = delta; for (var k = PB; ; k += PB) { var t = k <= bias ? TMIN : k >= bias + TMAX ? TMAX : k - bias; if (q < t) break; out += digit(t + (q - t) % (PB - t)); q = Math.floor((q - t) / (PB - t)); } out += digit(q); bias = adapt(delta, h + 1, h === b); delta = 0; h++; }
+      });
+      delta++; n++;
+    }
+    return 'xn--' + out;
+  }
+  function punyDecodeLabel(label) {
+    if (!/^xn--/i.test(label)) return label;
+    var s = label.slice(4).toLowerCase(), basic = s.lastIndexOf('-'), out = basic > 0 ? Array.from(s.slice(0, basic)).map(function (c) { return c.codePointAt(0); }) : [];
+    var n = 128, i = 0, bias = 72, pos = basic > 0 ? basic + 1 : 0;
+    while (pos < s.length) {
+      var oldi = i, w = 1;
+      for (var k = PB; ; k += PB) {
+        if (pos >= s.length) throw new Error('Bad punycode');
+        var c = s.charCodeAt(pos++), d = c - 48 < 10 ? c - 22 : c - 97 < 26 ? c - 97 : 36;
+        if (d >= PB) throw new Error('Bad punycode');
+        i += d * w; var t = k <= bias ? TMIN : k >= bias + TMAX ? TMAX : k - bias; if (d < t) break; w *= PB - t;
+      }
+      bias = adapt(i - oldi, out.length + 1, oldi === 0); n += Math.floor(i / (out.length + 1)); i %= out.length + 1;
+      out.splice(i++, 0, n);
+    }
+    return String.fromCodePoint.apply(null, out);
+  }
+  function mapDomain(s, fn) { var m = /^([a-z]+:\/\/)?([^\/?#:]+)(.*)$/i.exec(String(s).trim()); if (!m) return s; return (m[1] || '') + m[2].split('.').map(fn).join('.') + m[3]; }
+
+  CODECS.base32 = { label: 'Base32', encode: function (s) { return b32enc(enc(s)); }, decode: function (s) { return dec(b32dec(s)); } };
+  CODECS.binary = {
+    label: 'Binary (UTF-8 bits)',
+    encode: function (s) { return Array.from(enc(s)).map(function (b) { return b.toString(2).padStart(8, '0'); }).join(' '); },
+    decode: function (s) { var c = String(s).replace(/\s+/g, ''); if (!/^([01]{8})*$/.test(c)) throw new Error('Binary needs groups of 8 bits'); var b = new Uint8Array(c.length / 8); for (var i = 0; i < b.length; i++) b[i] = parseInt(c.substr(i * 8, 8), 2); return dec(b); }
+  };
+  CODECS.rot13 = { label: 'ROT13', encode: rot13, decode: rot13 };
+  function rot13(s) { return String(s).replace(/[a-z]/gi, function (c) { var b = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - b + 13) % 26 + b); }); }
+  CODECS.punycode = {
+    label: 'Punycode (domain names)',
+    encode: function (s) { return mapDomain(s, function (l) { return punyEncodeLabel(l.toLowerCase()); }); },
+    decode: function (s) { return mapDomain(s, punyDecodeLabel); }
+  };
+
+  /** Keep decoding while the text still looks encoded (for double-encoded links). */
+  function deepDecode(text, max) {
+    var steps = [], cur = String(text);
+    for (var i = 0; i < (max || 6); i++) {
+      var g = detect(cur); if (!g) break;
+      var r = run(g, 'decode', cur); if (!r.ok || r.text === cur) break;
+      steps.push({ codec: g, text: r.text }); cur = r.text;
+    }
+    return { text: cur, steps: steps };
+  }
+  /** Add UTM tags to a link. Empty fields are left out; other parameters are kept. */
+  function utm(base, f) {
+    var u = new URL(String(base).trim());
+    ['source', 'medium', 'campaign', 'term', 'content'].forEach(function (k) { var v = (f[k] || '').trim(); u.searchParams.delete('utm_' + k); if (v) u.searchParams.set('utm_' + k, v); });
+    return u.toString();
+  }
+  /** Split a data: URI into its type and bytes. */
+  function parseDataUri(s) {
+    var m = /^data:([^;,]*)((?:;[^;,]*)*?)(;base64)?,(.*)$/is.exec(String(s).trim());
+    if (!m) return { ok: false, message: 'Not a data: URI' };
+    var bytes;
+    try { bytes = m[3] ? b64ToBytes(m[4]) : enc(decodeURIComponent(m[4])); } catch (e) { return { ok: false, message: 'Could not read the data: ' + e.message }; }
+    return { ok: true, type: m[1] || 'text/plain', bytes: bytes };
+  }
+  var SIGS = [['89504e47', 'image/png', 'png'], ['ffd8ff', 'image/jpeg', 'jpg'], ['47494638', 'image/gif', 'gif'], ['25504446', 'application/pdf', 'pdf'], ['504b0304', 'application/zip', 'zip'], ['52494646', 'image/webp', 'webp']];
+  /** File type from the first bytes. */
+  function sniff(bytes) {
+    var h = Array.from(bytes.slice(0, 4)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    for (var i = 0; i < SIGS.length; i++) if (h.indexOf(SIGS[i][0]) === 0) return { type: SIGS[i][1], ext: SIGS[i][2] };
+    return null;
+  }
+
+  return { deepDecode: deepDecode, utm: utm, parseDataUri: parseDataUri, sniff: sniff, b64ToBytes: b64ToBytes, CODECS: CODECS, run: run, inspect: inspect, parseUrl: parseUrl, buildUrl: buildUrl, detect: detect, bytesToB64: bytesToB64 };
 });

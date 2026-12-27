@@ -21,8 +21,23 @@
     <label class="field">Input<textarea id="in" spellcheck="false">مرحبا · നമസ്കാരം · Hello &amp; welcome</textarea></label>
     <label class="field">Output<textarea id="out" spellcheck="false" readonly></textarea></label>
   </div>
-  <div class="row"><button class="primary" id="enc" type="button">Encode</button><button class="primary" id="dec" type="button">Decode</button><button id="swap" type="button">Output → input</button><button id="copy" type="button">Copy output</button></div>
+  <div class="row"><button class="primary" id="enc" type="button">Encode</button><button class="primary" id="dec" type="button">Decode</button><button id="deep" type="button">Decode everything</button><button id="swap" type="button">Output → input</button><button id="copy" type="button">Copy output</button></div>
   <p id="msg" aria-live="polite"></p>
+  <div id="b64file" hidden><p class="note" id="b64info"></p><img class="prev" id="b64prev" alt="Decoded image" hidden><button type="button" id="b64dl">Download decoded file</button></div>
+</section>
+<section class="card">
+  <h2>UTM link builder</h2>
+  <p class="note">Tag a link so your analytics show where visitors came from. Existing parameters are kept.</p>
+  <div class="row">
+    <label class="field">Link<input id="uBase" spellcheck="false" value="https://example.com/offer"></label>
+    <label class="field">Source<input id="uSource" placeholder="instagram"></label>
+    <label class="field">Medium<input id="uMedium" placeholder="social"></label>
+    <label class="field">Campaign<input id="uCampaign" placeholder="eid-sale"></label>
+    <label class="field">Term (optional)<input id="uTerm"></label>
+    <label class="field">Content (optional)<input id="uContent" placeholder="story-1"></label>
+  </div>
+  <div class="out" id="uOut"></div>
+  <div class="row"><button type="button" id="uCopy">Copy tagged link</button><button type="button" id="uEdit">Open in query editor</button></div>
 </section>
 <section class="card">
   <h2>URL query editor</h2>
@@ -42,6 +57,10 @@
   <p class="note" id="fileInfo"></p>
   <img class="prev" id="prev" alt="" hidden>
   <textarea id="dataUri" readonly spellcheck="false"></textarea>
+  <h3>Data URI to file</h3>
+  <label class="field">Paste a data: URI<textarea id="dataIn" spellcheck="false" placeholder="data:image/png;base64,…"></textarea></label>
+  <p class="note" id="dataInfo"></p>
+  <button type="button" id="dataDl" disabled>Download file</button>
 </section>
 </main>
 <footer class="note">Built by Faijas Thacharakkal · <a href="https://github.com/itsmefaijas/base64-url-tools">Source on GitHub</a> · MIT · <a href="https://github.com/itsmefaijas">More projects</a></footer>

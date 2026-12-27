@@ -99,3 +99,8 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:.25rem .
 td.c{font-size:1.3rem}
 .tabs{display:flex;flex-wrap:wrap;gap:.3rem}.tabs button[aria-pressed=true]{background:#1E9FE6;color:#fff}
 img.prev{max-width:12rem;max-height:8rem;border-radius:.4rem}
+
+/* v3 features */
+#uOut { word-break: break-all; }
+#dataIn { min-height: 5rem; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
+#b64file { margin-top: .6rem; }
